@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UNO Flip 3D Clone</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div>
+        <h1>UNO Flip 3D</h1>
+        <p>Spiele gegen die KI und wechsle zwischen Light- & Dark-Seite.</p>
+      </div>
+      <div class="controls">
+        <button id="newGameBtn">Neues Spiel</button>
+        <button id="drawBtn">Karte ziehen</button>
+      </div>
+    </header>
+
+    <main>
+      <section class="table">
+        <div class="deck-area">
+          <div class="stack">
+            <div class="card back"></div>
+            <div class="card back"></div>
+            <div class="card back"></div>
+          </div>
+          <div class="pile" id="discardPile"></div>
+          <div class="status">
+            <p><strong>Zug:</strong> <span id="turnLabel">Spieler</span></p>
+            <p><strong>Seite:</strong> <span id="sideLabel">Light</span></p>
+            <p><strong>Aktion:</strong> <span id="actionLabel">-</span></p>
+          </div>
+        </div>
+
+        <div class="players">
+          <div class="player-panel" id="aiPanel">
+            <div class="player-header">
+              <h2>KI</h2>
+              <span class="hand-count" id="aiCount">0 Karten</span>
+            </div>
+            <div class="hand" id="aiHand"></div>
+          </div>
+
+          <div class="player-panel" id="humanPanel">
+            <div class="player-header">
+              <h2>Du</h2>
+              <span class="hand-count" id="playerCount">0 Karten</span>
+            </div>
+            <div class="hand" id="playerHand"></div>
+          </div>
+        </div>
+      </section>
+
+      <aside class="rules">
+        <h3>Kurzanleitung</h3>
+        <ul>
+          <li>Lege eine Karte, die Farbe oder Wert der Ablage trifft.</li>
+          <li>"Flip" dreht das Deck auf die andere Seite.</li>
+          <li>"Skip" überspringt den nächsten Zug.</li>
+          <li>"Draw" lässt den Gegner ziehen.</li>
+          <li>Ziehe, wenn du nichts spielen kannst.</li>
+        </ul>
+      </aside>
+    </main>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="script.js"></script>
+</body>
+</html>
