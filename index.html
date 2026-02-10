@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>UNO Flip 3D Clone</title>
+  <title>UNO Flip 3D</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -11,23 +11,23 @@
     <header>
       <div>
         <h1>UNO Flip 3D</h1>
-        <p>Spiele gegen die KI und wechsle zwischen Light- & Dark-Seite.</p>
+        <p>1v1 gegen KI mit echter Light/Dark Flip-Logik.</p>
       </div>
       <div class="controls">
         <button id="newGameBtn">Neues Spiel</button>
-        <button id="drawBtn">Karte ziehen</button>
+        <button id="drawBtn">Ziehen / Passen</button>
       </div>
     </header>
 
     <main>
       <section class="table">
         <div class="deck-area">
-          <div class="stack">
+          <div class="stack" aria-label="Ziehstapel">
             <div class="card back"></div>
             <div class="card back"></div>
             <div class="card back"></div>
           </div>
-          <div class="pile" id="discardPile"></div>
+          <div class="pile" id="discardPile" aria-label="Ablagestapel"></div>
           <div class="status">
             <p><strong>Zug:</strong> <span id="turnLabel">Spieler</span></p>
             <p><strong>Seite:</strong> <span id="sideLabel">Light</span></p>
@@ -36,38 +36,38 @@
         </div>
 
         <div class="players">
-          <div class="player-panel" id="aiPanel">
+          <article class="player-panel">
             <div class="player-header">
               <h2>KI</h2>
               <span class="hand-count" id="aiCount">0 Karten</span>
             </div>
-            <div class="hand" id="aiHand"></div>
-          </div>
+            <div class="hand ai" id="aiHand"></div>
+          </article>
 
-          <div class="player-panel" id="humanPanel">
+          <article class="player-panel">
             <div class="player-header">
               <h2>Du</h2>
               <span class="hand-count" id="playerCount">0 Karten</span>
             </div>
             <div class="hand" id="playerHand"></div>
-          </div>
+          </article>
         </div>
       </section>
 
       <aside class="rules">
-        <h3>Kurzanleitung</h3>
+        <h3>Regeln (Kurzfassung)</h3>
         <ul>
-          <li>Lege eine Karte, die Farbe oder Wert der Ablage trifft.</li>
-          <li>"Flip" dreht das Deck auf die andere Seite.</li>
-          <li>"Skip" überspringt den nächsten Zug.</li>
-          <li>"Draw" lässt den Gegner ziehen.</li>
-          <li>Ziehe, wenn du nichts spielen kannst.</li>
+          <li>Karten müssen die aktuelle Farbe oder den aktuellen Wert treffen.</li>
+          <li><strong>Flip</strong> dreht alle Karten auf die andere Seite.</li>
+          <li><strong>Skip</strong> überspringt den nächsten Zug.</li>
+          <li><strong>Draw</strong> lässt den Gegner 2 Karten ziehen.</li>
+          <li>Wenn du nicht legen kannst: ziehen, dann Zugende.</li>
         </ul>
       </aside>
     </main>
   </div>
 
-  <div class="toast" id="toast"></div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="script.js"></script>
 </body>

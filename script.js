@@ -1,5 +1,6 @@
 const COLORS = ["red", "blue", "green", "yellow"];
-const VALUES = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "skip", "draw", "flip"];
+const NUMBER_VALUES = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"];
+const ACTION_VALUES = ["skip", "draw", "flip"];
 
 const state = {
   deck: [],
@@ -13,6 +14,7 @@ const state = {
   pendingDraw: 0,
   skipNext: false,
   message: "",
+  gameOver: false,
 };
 
 const discardPile = document.getElementById("discardPile");
@@ -28,14 +30,35 @@ const toast = document.getElementById("toast");
 const drawBtn = document.getElementById("drawBtn");
 const newGameBtn = document.getElementById("newGameBtn");
 
+const faceOf = (card) => card[state.side];
+
+const createCard = (lightColor, lightValue, darkColor, darkValue) => ({
+  id: crypto.randomUUID(),
+  light: { color: lightColor, value: lightValue },
+  dark: { color: darkColor, value: darkValue },
+});
+
 const createDeck = () => {
   const deck = [];
-  COLORS.forEach((color) => {
-    VALUES.forEach((value) => {
-      deck.push({ color, value, side: "light" });
-      deck.push({ color, value, side: "dark" });
+
+  COLORS.forEach((color, colorIndex) => {
+    const darkColor = COLORS[(colorIndex + 2) % COLORS.length];
+
+    NUMBER_VALUES.forEach((value, valueIndex) => {
+      const mirroredValue = NUMBER_VALUES[(valueIndex + 3) % NUMBER_VALUES.length];
+      deck.push(createCard(color, value, darkColor, mirroredValue));
+      if (value !== "0") {
+        deck.push(createCard(color, value, darkColor, mirroredValue));
+      }
+    });
+
+    ACTION_VALUES.forEach((value, actionIndex) => {
+      const darkAction = ACTION_VALUES[(actionIndex + 1) % ACTION_VALUES.length];
+      deck.push(createCard(color, value, darkColor, darkAction));
+      deck.push(createCard(color, value, darkColor, darkAction));
     });
   });
+
   return shuffle(deck);
 };
 
@@ -48,14 +71,22 @@ const shuffle = (cards) => {
   return arr;
 };
 
+const recycleDeckIfNeeded = () => {
+  if (state.deck.length > 0) return;
+  if (state.discard.length <= 1) return;
+
+  const topCard = state.discard.pop();
+  state.deck = shuffle(state.discard);
+  state.discard = [topCard];
+};
+
 const drawCard = (player) => {
-  if (state.deck.length === 0) {
-    const last = state.discard.pop();
-    state.deck = shuffle(state.discard);
-    state.discard = [last];
-  }
+  recycleDeckIfNeeded();
+  if (state.deck.length === 0) return null;
+
   const card = state.deck.pop();
   state.players[player].push(card);
+  return card;
 };
 
 const deal = () => {
@@ -67,6 +98,7 @@ const deal = () => {
   state.side = "light";
   state.pendingDraw = 0;
   state.skipNext = false;
+  state.gameOver = false;
 
   for (let i = 0; i < 7; i += 1) {
     drawCard("human");
@@ -74,103 +106,152 @@ const deal = () => {
   }
 
   let starter = state.deck.pop();
-  while (starter.value === "flip") {
+  while (starter && faceOf(starter).value === "flip") {
     state.deck.unshift(starter);
     starter = state.deck.pop();
   }
-  state.discard.push(starter);
+
+  if (starter) {
+    state.discard.push(starter);
+    const startFace = faceOf(starter);
+    state.message = `Startkarte: ${labelValue(startFace.value)} ${labelColor(startFace.color)}.`;
+  }
 };
 
 const getTopCard = () => state.discard[state.discard.length - 1];
 
 const canPlay = (card) => {
-  const top = getTopCard();
-  if (card.side !== state.side) return false;
-  return card.color === top.color || card.value === top.value;
+  const topCard = getTopCard();
+  if (!topCard) return true;
+
+  const cardFace = faceOf(card);
+  const topFace = faceOf(topCard);
+  return cardFace.color === topFace.color || cardFace.value === topFace.value;
 };
 
+const labelColor = (color) => ({
+  red: "Rot",
+  blue: "Blau",
+  green: "Grün",
+  yellow: "Gelb",
+}[color] || color);
+
+const labelValue = (value) => ({
+  skip: "Skip",
+  draw: "+2",
+  flip: "Flip",
+}[value] || value);
+
+const playerName = (player) => (player === "human" ? "Du" : "KI");
+
 const applyCardEffect = (card, actor) => {
-  state.message = `${actor === "human" ? "Du" : "KI"} spielt ${card.value}.`;
-  if (card.value === "draw") {
+  const { value } = faceOf(card);
+  state.message = `${playerName(actor)} spielt ${labelValue(value)}.`;
+
+  if (value === "draw") {
     state.pendingDraw += 2;
-    state.message += " Zieh 2!";
+    state.message += " Gegner zieht 2 Karten.";
   }
-  if (card.value === "skip") {
+
+  if (value === "skip") {
     state.skipNext = true;
-    state.message += " Zug übersprungen!";
+    state.message += " Nächster Zug wird übersprungen.";
   }
-  if (card.value === "flip") {
+
+  if (value === "flip") {
     state.side = state.side === "light" ? "dark" : "light";
-    state.message += ` Seite auf ${state.side} gewechselt.`;
+    state.message += ` Seite wechselt auf ${state.side === "light" ? "Light" : "Dark"}.`;
   }
+};
+
+const winIfEmpty = (player) => {
+  if (state.players[player].length !== 0) return false;
+
+  state.gameOver = true;
+  state.turn = "done";
+  const text = player === "human" ? "Du hast gewonnen!" : "Die KI gewinnt!";
+  state.message = text;
+  showToast(text);
+  return true;
+};
+
+const goToNextTurn = (currentPlayer) => {
+  const nextPlayer = currentPlayer === "human" ? "ai" : "human";
+
+  if (state.skipNext) {
+    state.skipNext = false;
+    state.turn = currentPlayer;
+    state.message += ` ${playerName(nextPlayer)} wird übersprungen.`;
+    return;
+  }
+
+  state.turn = nextPlayer;
 };
 
 const playCard = (player, index) => {
+  if (state.gameOver) return;
+
   const card = state.players[player][index];
-  if (!canPlay(card)) {
+  if (!card || !canPlay(card)) {
     showToast("Diese Karte passt nicht.");
     return;
   }
+
   state.players[player].splice(index, 1);
   state.discard.push(card);
   applyCardEffect(card, player);
-  endTurn(player);
-};
 
-const endTurn = (player) => {
-  if (state.players[player].length === 0) {
-    showToast(player === "human" ? "Du hast gewonnen!" : "Die KI gewinnt!");
-    state.turn = "done";
+  if (winIfEmpty(player)) {
     render();
     return;
   }
 
-  const next = player === "human" ? "ai" : "human";
-
-  if (state.skipNext) {
-    state.skipNext = false;
-    state.message += ` ${next === "human" ? "Dein" : "KI"} Zug fällt aus.`;
-  } else {
-    state.turn = next;
-  }
-
+  goToNextTurn(player);
   render();
+
   if (state.turn === "ai") {
-    setTimeout(aiTurn, 900);
+    window.setTimeout(aiTurn, 700);
   }
 };
 
-const aiChooseCard = () => {
-  const top = getTopCard();
-  const aiHandCards = state.players.ai;
-  const playable = aiHandCards
-    .map((card, index) => ({ card, index }))
-    .filter(({ card }) => canPlay(card));
-
-  if (playable.length === 0) {
-    return null;
+const drawMany = (player, amount) => {
+  let drawn = 0;
+  for (let i = 0; i < amount; i += 1) {
+    const card = drawCard(player);
+    if (!card) break;
+    drawn += 1;
   }
+  return drawn;
+};
 
-  const priority = (entry) => {
-    if (entry.card.value === "flip" && state.side === entry.card.side) return 4;
-    if (entry.card.value === "draw") return 3;
-    if (entry.card.value === "skip") return 2;
-    if (entry.card.value === top.value) return 1.5;
-    return 1;
+const handPlayableIndexes = (player) => state.players[player]
+  .map((card, index) => ({ card, index }))
+  .filter(({ card }) => canPlay(card));
+
+const aiChooseCard = () => {
+  const options = handPlayableIndexes("ai");
+  if (options.length === 0) return null;
+
+  const score = ({ card }) => {
+    const { value, color } = faceOf(card);
+    const aiColorCount = state.players.ai.filter((c) => faceOf(c).color === color).length;
+    if (value === "draw") return 100 + aiColorCount;
+    if (value === "skip") return 80 + aiColorCount;
+    if (value === "flip") return 60 + aiColorCount;
+    return 10 + aiColorCount;
   };
 
-  return playable.sort((a, b) => priority(b) - priority(a))[0];
+  return options.sort((a, b) => score(b) - score(a))[0];
 };
 
 const aiTurn = () => {
-  if (state.turn !== "ai") return;
+  if (state.turn !== "ai" || state.gameOver) return;
 
   if (state.pendingDraw > 0) {
-    for (let i = 0; i < state.pendingDraw; i += 1) {
-      drawCard("ai");
-    }
-    state.message = `KI zieht ${state.pendingDraw} Karten.`;
+    const amount = state.pendingDraw;
+    const drawn = drawMany("ai", amount);
     state.pendingDraw = 0;
+    state.message = `KI zieht ${drawn} Karten.`;
     state.turn = "human";
     render();
     return;
@@ -179,7 +260,7 @@ const aiTurn = () => {
   const choice = aiChooseCard();
   if (!choice) {
     drawCard("ai");
-    state.message = "KI zieht eine Karte.";
+    state.message = "KI zieht eine Karte und passt.";
     state.turn = "human";
     render();
     return;
@@ -189,90 +270,98 @@ const aiTurn = () => {
 };
 
 const handleDraw = () => {
+  if (state.gameOver) return;
+
   if (state.turn !== "human") {
     showToast("Warte auf deinen Zug.");
     return;
   }
 
   if (state.pendingDraw > 0) {
-    for (let i = 0; i < state.pendingDraw; i += 1) {
-      drawCard("human");
-    }
-    state.message = `Du ziehst ${state.pendingDraw} Karten.`;
+    const amount = state.pendingDraw;
+    const drawn = drawMany("human", amount);
     state.pendingDraw = 0;
+    state.message = `Du ziehst ${drawn} Karten.`;
     state.turn = "ai";
     render();
-    setTimeout(aiTurn, 900);
+    window.setTimeout(aiTurn, 700);
     return;
   }
 
   drawCard("human");
-  state.message = "Du ziehst eine Karte.";
+  state.message = "Du ziehst eine Karte und passt.";
   state.turn = "ai";
   render();
-  setTimeout(aiTurn, 900);
+  window.setTimeout(aiTurn, 700);
 };
 
-const renderCard = (card, size = "normal") => {
-  const cardEl = document.createElement("div");
-  cardEl.className = `card face ${card.side} ${card.color} ${card.value === "skip" || card.value === "draw" || card.value === "flip" ? "action" : ""} ${size === "small" ? "small" : ""}`;
+const renderFaceCard = (card, opts = {}) => {
+  const { hidden = false, small = false } = opts;
+  const cardEl = document.createElement("button");
+  cardEl.type = "button";
+
+  if (hidden) {
+    cardEl.className = `card face hidden${small ? " small" : ""}`;
+    cardEl.innerHTML = "<span>UNO</span>";
+    return cardEl;
+  }
+
+  const { color, value } = faceOf(card);
+  const isAction = ACTION_VALUES.includes(value);
+  cardEl.className = `card face ${state.side} ${color}${isAction ? " action" : ""}${small ? " small" : ""}`;
   cardEl.innerHTML = `
-    <div class="value">${card.value}</div>
-    <div>${card.color}</div>
-    <div>${card.side}</div>
+    <span class="value">${labelValue(value)}</span>
+    <span class="meta">${labelColor(color)}</span>
+    <span class="meta">${state.side === "light" ? "Light" : "Dark"}</span>
   `;
   return cardEl;
 };
 
 const render = () => {
   discardPile.innerHTML = "";
-  const top = getTopCard();
-  if (top) {
-    discardPile.appendChild(renderCard(top));
+  const topCard = getTopCard();
+  if (topCard) {
+    discardPile.appendChild(renderFaceCard(topCard));
   }
 
   playerHand.innerHTML = "";
   state.players.human.forEach((card, index) => {
-    const cardEl = renderCard(card);
-    if (!canPlay(card) || state.turn !== "human") {
+    const cardEl = renderFaceCard(card);
+    if (!canPlay(card) || state.turn !== "human" || state.gameOver) {
       cardEl.classList.add("disabled");
+      cardEl.disabled = true;
     }
-    cardEl.addEventListener("click", () => {
-      if (state.turn !== "human") {
-        showToast("Die KI ist dran.");
-        return;
-      }
-      if (canPlay(card)) {
-        playCard("human", index);
-      } else {
-        showToast("Diese Karte passt nicht.");
-      }
-    });
+
+    cardEl.addEventListener("click", () => playCard("human", index));
     playerHand.appendChild(cardEl);
   });
 
   aiHand.innerHTML = "";
   state.players.ai.forEach((card) => {
-    aiHand.appendChild(renderCard(card, "small"));
+    aiHand.appendChild(renderFaceCard(card, { hidden: true, small: true }));
   });
+
+  drawBtn.disabled = state.turn !== "human" || state.gameOver;
 
   playerCount.textContent = `${state.players.human.length} Karten`;
   aiCount.textContent = `${state.players.ai.length} Karten`;
-  turnLabel.textContent = state.turn === "human" ? "Spieler" : state.turn === "ai" ? "KI" : "-";
+  turnLabel.textContent = state.turn === "human" ? "Du" : state.turn === "ai" ? "KI" : "-";
   sideLabel.textContent = state.side === "light" ? "Light" : "Dark";
   actionLabel.textContent = state.message || "-";
 };
 
+let toastTimer;
 const showToast = (message) => {
   toast.textContent = message;
   toast.classList.add("show");
-  setTimeout(() => toast.classList.remove("show"), 2000);
+  window.clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => toast.classList.remove("show"), 1800);
 };
 
 newGameBtn.addEventListener("click", () => {
   deal();
-  state.message = "Neues Spiel gestartet.";
   render();
+  showToast("Neues Spiel gestartet.");
 });
 
 drawBtn.addEventListener("click", handleDraw);
