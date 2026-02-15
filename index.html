@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UNO Flip 3D</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div>
+        <h1>UNO Flip 3D</h1>
+        <p>1v1 gegen KI mit echter Light/Dark Flip-Logik.</p>
+      </div>
+      <div class="controls">
+        <button id="newGameBtn">Neues Spiel</button>
+        <button id="drawBtn">Ziehen / Passen</button>
+      </div>
+    </header>
+
+    <main>
+      <section class="table">
+        <div class="deck-area">
+          <div class="stack" aria-label="Ziehstapel">
+            <div class="card back"></div>
+            <div class="card back"></div>
+            <div class="card back"></div>
+          </div>
+          <div class="pile" id="discardPile" aria-label="Ablagestapel"></div>
+          <div class="status">
+            <p><strong>Zug:</strong> <span id="turnLabel">Spieler</span></p>
+            <p><strong>Seite:</strong> <span id="sideLabel">Light</span></p>
+            <p><strong>Aktion:</strong> <span id="actionLabel">-</span></p>
+          </div>
+        </div>
+
+        <div class="players">
+          <article class="player-panel">
+            <div class="player-header">
+              <h2>KI</h2>
+              <span class="hand-count" id="aiCount">0 Karten</span>
+            </div>
+            <div class="hand ai" id="aiHand"></div>
+          </article>
+
+          <article class="player-panel">
+            <div class="player-header">
+              <h2>Du</h2>
+              <span class="hand-count" id="playerCount">0 Karten</span>
+            </div>
+            <div class="hand" id="playerHand"></div>
+          </article>
+        </div>
+      </section>
+
+      <aside class="rules">
+        <h3>Regeln (Kurzfassung)</h3>
+        <ul>
+          <li>Karten müssen die aktuelle Farbe oder den aktuellen Wert treffen.</li>
+          <li><strong>Flip</strong> dreht alle Karten auf die andere Seite.</li>
+          <li><strong>Skip</strong> überspringt den nächsten Zug.</li>
+          <li><strong>Draw</strong> lässt den Gegner 2 Karten ziehen.</li>
+          <li>Wenn du nicht legen kannst: ziehen, dann Zugende.</li>
+        </ul>
+      </aside>
+    </main>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="script.js"></script>
+</body>
+</html>
